@@ -636,8 +636,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$GITHUB_SHA&status=success" \
-            --jq '.workflow_runs[0].id // empty')"
+          # Filter on conclusion here rather than with the API's status=success:
+          # that filter can omit a run that finished seconds before this push,
+          # which is exactly when the queue merges.
+          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$GITHUB_SHA" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty')"
           if [ -z "$id" ]; then
             echo "::error::no passing merge group run tested $GITHUB_SHA (merged past the queue?); start ci manually on main to build, test and release it"
             exit 1
